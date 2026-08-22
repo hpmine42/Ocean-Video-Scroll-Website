@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<!-- skill:chrome -->
+<style>
+/* Credit line — bottom-right */
+.design-ui-credit {
+  position: fixed;
+  bottom: 12px;
+  right: 12px;
+  font: 11px/1 system-ui, sans-serif;
+  color: rgba(128,128,128,0.5);
+  pointer-events: none;
+  z-index: 2147483647;
+  transition: opacity 0.4s ease;
+  user-select: none;
+  letter-spacing: 0.02em;
+}
+
+/* Hide chrome on touch devices */
+@media (hover: none) {
+  .design-ui-credit { display: none; }
+}
+
+/* Print fixes */
+@media print {
+  * {
+    transition: none !important;
+    animation: none !important;
+    box-shadow: none !important;
+  }
+  body {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .design-ui-credit { display: none !important; }
+}
+
+</style>
+<script>
+(function () {
+    // Design-ui pages are single compositions, so the whole body is editable.
+    function markEditable() {
+        document.body.classList.add('artifact-editable');
+    }
+
+    // Credit badge with idle-fade. Hover devices only.
+    function initChromeUI() {
+        if (!matchMedia('(hover: hover)').matches) return;
+
+        var credit = document.createElement('div');
+        credit.className = 'design-ui-credit';
+        credit.setAttribute('aria-hidden', 'true');
+        credit.innerHTML = '\u{1F49C} by ClickUp Brain';
+        document.body.appendChild(credit);
+
+        var timer = null;
+        var fade = function (out) { credit.style.opacity = out ? '0' : ''; };
+        fade(true);
+        var show = function () {
+            fade(false);
+            clearTimeout(timer);
+            timer = setTimeout(function () { fade(true); }, 3000);
+        };
+        document.addEventListener('mousemove', show);
+        show();
+    }
+
+    function init() {
+        markEditable();
+        initChromeUI();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();
+
+</script>
+<!-- /skill:chrome -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Scroll</title>
+<style>
+  :root {
+    --ink: oklch(0.16 0.01 260);
+    --paper: oklch(0.98 0.004 260);
+    --fade: oklch(0.98 0.004 260 / 0);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: auto; }
+
+  body {
+    background: var(--ink);
+    color: var(--paper);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+  }
+
+  /* The scroll track. Its height defines how much scroll distance maps to the
+     full video runtime. 500vh = five viewport heights of scrolling. */
+  .scroll-track {
+    position: relative;
+    height: 500vh;
+  }
+
+  /* Sticky stage pins the video to the viewport while the track scrolls past. */
+  .stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+    background: var(--ink);
+  }
+
+  #scrollVideo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+    /* Hint the compositor without forcing layout work. */
+    will-change: contents;
+  }
+
+  /* Very subtle vignette so the frame feels intentional, not raw. */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(120% 90% at 50% 45%, transparent 55%, oklch(0.16 0.01 260 / 0.28) 100%);
+    z-index: 2;
+  }
+
+  /* Minimal typographic layer. Fades out as scrubbing begins. */
+  .intro {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 6vw calc(env(safe-area-inset-bottom, 0px) + 8vh);
+    text-align: center;
+    pointer-events: none;
+    transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1);
+    text-shadow: 0 1px 30px oklch(0.16 0.01 260 / 0.55);
+  }
+
+  .intro .hint {
+    font-size: clamp(0.68rem, 2.4vw, 0.82rem);
+    font-weight: 500;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    opacity: 0.72;
+    display: flex;
+    align-items: center;
+    gap: 0.9em;
+  }
+
+  .intro .arrow {
+    display: inline-block;
+    width: 1px;
+    height: 2.6em;
+    background: linear-gradient(var(--paper), var(--fade));
+    animation: drift 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+
+  @keyframes drift {
+    0%   { transform: translateY(-40%); opacity: 0; }
+    35%  { opacity: 0.9; }
+    100% { transform: translateY(60%); opacity: 0; }
+  }
+
+  /* Thin, unobtrusive progress line at the very edge. Not a player bar. */
+  .progress {
+    position: fixed;
+    left: 0;
+    top: 0;
+    height: 2px;
+    width: 100%;
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    background: var(--paper);
+    opacity: 0.85;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  /* Loading state: quiet, centered. */
+  .loading {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    opacity: 0.5;
+    transition: opacity 400ms ease;
+  }
+  .loading.hidden { opacity: 0; }
+
+  /* Error state: shown if the video can't load. */
+  .error {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1em;
+    padding: 0 8vw;
+    text-align: center;
+  }
+  .error.show { display: flex; }
+  .error .title {
+    font-size: 0.78rem;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    opacity: 0.85;
+  }
+  .error .detail {
+    font-size: 0.82rem;
+    line-height: 1.6;
+    opacity: 0.55;
+    max-width: 34ch;
+  }
+  .error code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: oklch(0.98 0.004 260 / 0.1);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .intro .arrow { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="progress" id="progressBar" aria-hidden="true"></div>
+
+  <div class="scroll-track" id="scrollTrack">
+    <div class="stage">
+      <video id="scrollVideo" preload="auto" muted playsinline webkit-playsinline disablepictureinpicture>
+        <!-- Lege deine Videodatei als video.mp4 neben diese index.html -->
+        <source src="video.mp4" type="video/mp4">
+      </video>
+      <div class="overlay"></div>
+      <div class="loading" id="loading">Lädt</div>
+      <div class="intro" id="intro">
+        <div class="hint">
+          <span>Scrollen</span>
+          <span class="arrow"></span>
+        </div>
+      </div>
+      <div class="error" id="error">
+        <div class="title">Video nicht gefunden</div>
+        <div class="detail">Lege deine Datei als <code>video.mp4</code> direkt neben diese <code>index.html</code>.</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  var video    = document.getElementById("scrollVideo");
+  var track    = document.getElementById("scrollTrack");
+  var intro    = document.getElementById("intro");
+  var loading  = document.getElementById("loading");
+  var errorEl  = document.getElementById("error");
+  var progress = document.getElementById("progressBar");
+
+  var duration = 0;         // cached video duration
+  var ready    = false;     // metadata + seekable
+  var running  = false;     // rAF loop active?
+  var introHidden = false;
+
+  // Smoothing: targetTime is where the scroll wants the video; renderTime is
+  // where the video actually is. Each frame we ease renderTime toward
+  // targetTime, so even coarse seeks feel fluid instead of snapping.
+  var targetTime = 0;
+  var renderTime = 0;
+  var lastSeek   = -1;
+
+  // How fast renderTime chases the scroll. Higher = snappier, lower = silkier.
+  // 0.12 gives a smooth, weighty follow without feeling laggy.
+  var EASE = 0.12;
+
+  // --- Setup: video must never autoplay. Pause hard, disable controls. ---
+  video.controls = false;
+  video.pause();
+
+  function onReady() {
+    if (ready) return;
+    if (!video.duration || isNaN(video.duration) || !isFinite(video.duration)) return;
+    duration = video.duration;
+    ready = true;
+    loading.classList.add("hidden");
+    // Nudge decode on iOS: a muted play() then immediate pause primes the
+    // pipeline so the first scrub seeks are responsive.
+    var p = video.play();
+    if (p && typeof p.then === "function") {
+      p.then(function () { video.pause(); startLoop(); })
+       .catch(function () { startLoop(); });
+    } else {
+      video.pause();
+      startLoop();
+    }
+  }
+
+  video.addEventListener("loadedmetadata", onReady);
+  video.addEventListener("loadeddata", onReady);
+  video.addEventListener("canplay", onReady);
+
+  // Surface a clear message if the file is missing or can't decode.
+  video.addEventListener("error", function () {
+    loading.classList.add("hidden");
+    errorEl.classList.add("show");
+  });
+
+  // --- Core: map scroll position within the track to a target time. ---
+  function computeProgress() {
+    var rect = track.getBoundingClientRect();
+    var sectionTop = -rect.top;                       // how far into the track we've scrolled
+    var scrollable = track.offsetHeight - window.innerHeight; // usable scroll distance
+    if (scrollable <= 0) return 0;
+    var p = sectionTop / scrollable;
+    if (p < 0) p = 0;
+    else if (p > 1) p = 1;
+    return p;
+  }
+
+  // Continuous rAF loop. It eases the video toward the scroll target every
+  // frame. This is what turns steppy seeks into butter.
+  function tick() {
+    if (!ready) { running = false; return; }
+
+    var p = computeProgress();
+
+    // Thin progress indicator (transform only, no layout thrash).
+    progress.style.transform = "scaleX(" + p + ")";
+
+    // Fade the intro once movement begins.
+    if (!introHidden && p > 0.012) {
+      introHidden = true;
+      intro.style.opacity = "0";
+    } else if (introHidden && p <= 0.012) {
+      introHidden = false;
+      intro.style.opacity = "1";
+    }
+
+    // Target time from scroll, clamped just shy of the end so the last frame
+    // stays rendered instead of triggering ended/loop behavior.
+    targetTime = p * duration;
+    if (targetTime >= duration) targetTime = duration - 0.02;
+    if (targetTime < 0) targetTime = 0;
+
+    // Ease renderTime toward targetTime. Snap when extremely close.
+    var diff = targetTime - renderTime;
+    if (Math.abs(diff) < 0.004) {
+      renderTime = targetTime;
+    } else {
+      renderTime += diff * EASE;
+    }
+
+    // Only seek when the change is meaningful and no seek is pending. Seeking
+    // while a previous seek runs is what causes the stutter.
+    if (!video.seeking && Math.abs(renderTime - lastSeek) > 0.015) {
+      lastSeek = renderTime;
+      try {
+        if (typeof video.fastSeek === "function") {
+          video.fastSeek(renderTime);
+        } else {
+          video.currentTime = renderTime;
+        }
+      } catch (e) {
+        try { video.currentTime = renderTime; } catch (e2) {}
+      }
+    }
+
+    // Keep looping while there's distance to close, otherwise idle until the
+    // next scroll wakes us. Idling saves battery on mobile.
+    if (Math.abs(targetTime - renderTime) > 0.004) {
+      requestAnimationFrame(tick);
+    } else {
+      running = false;
+    }
+  }
+
+  function startLoop() {
+    if (running) return;
+    running = true;
+    requestAnimationFrame(tick);
+  }
+
+  // Passive listeners: never block scroll, just wake the eased loop.
+  window.addEventListener("scroll", startLoop, { passive: true });
+  window.addEventListener("resize", startLoop, { passive: true });
+  window.addEventListener("orientationchange", startLoop, { passive: true });
+  window.addEventListener("load", startLoop);
+
+  // Guard: scroll owns the timeline. Kill any stray play().
+  video.addEventListener("play", function () {
+    if (ready) video.pause();
+  });
+
+  // Kick off loading.
+  video.load();
+})();
+</script>
+</body>
+</html>
